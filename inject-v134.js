@@ -238,19 +238,27 @@
     404: function () { toast('Opening QR login...'); location.href = 'https://www.tiktok.com/login/qrcode'; }, // Green: QR login on demand
     405: function () { location.reload(); }, // Yellow: reload
     403: function () { autoScroll = !autoScroll; toast('Auto-scroll ' + (autoScroll ? 'ON' : 'OFF')); }, // Red
-    10009: function () { // Back: ALWAYS straight to the TizenBrew screen (first history entry), no step-by-step walking
-      var before = location.href;
-      var leave = function () {
-        try { tizen.application.getCurrentApplication().exit(); } catch (e) { try { window.close(); } catch (e2) { /* nothing left to do */ } }
-      };
-      if (history.length > 1) {
-        history.go(1 - history.length);
-        setTimeout(function () { if (location.href === before) leave(); }, 700); // still here: leave the app
-        return;
-      }
-      leave();
+    10009: function () {
+  if (onLoginPage()) {
+    location.href = 'https://www.tiktok.com/foryou';
+    return;
+  }
+
+  var leave = function () {
+    try {
+      tizen.application.getCurrentApplication().exit();
+    } catch (e) {
+      try { window.close(); } catch (e2) {}
     }
   };
+
+  if (history.length > 1) {
+    history.go(1 - history.length);
+    setTimeout(leave, 700);
+  } else {
+    leave();
+  }
+}
 
   document.addEventListener('keydown', function (e) {
     if (firing) return; // our own synthetic ArrowUp/Down: never re-enter
