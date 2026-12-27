@@ -238,27 +238,19 @@
     404: function () { toast('Opening QR login...'); location.href = 'https://www.tiktok.com/login/qrcode'; }, // Green: QR login on demand
     405: function () { location.reload(); }, // Yellow: reload
     403: function () { autoScroll = !autoScroll; toast('Auto-scroll ' + (autoScroll ? 'ON' : 'OFF')); }, // Red
-    10009: function () {
-  if (onLoginPage()) {
-    location.href = 'https://www.tiktok.com/foryou';
-    return;
-  }
-
-  var leave = function () {
-    try {
-      tizen.application.getCurrentApplication().exit();
-    } catch (e) {
-      try { window.close(); } catch (e2) {}
+    10009: function () { // Back: ALWAYS straight to the TizenBrew screen (first history entry), no step-by-step walking
+      var before = location.href;
+      var leave = function () {
+        try { tizen.application.getCurrentApplication().exit(); } catch (e) { try { window.close(); } catch (e2) { /* nothing left to do */ } }
+      };
+      if (history.length > 1) {
+        history.go(1 - history.length);
+        setTimeout(function () { if (location.href === before) leave(); }, 700); // still here: leave the app
+        return;
+      }
+      leave();
     }
   };
-
-  if (history.length > 1) {
-    history.go(1 - history.length);
-    setTimeout(leave, 700);
-  } else {
-    leave();
-  }
-}
 
   document.addEventListener('keydown', function (e) {
     if (firing) return; // our own synthetic ArrowUp/Down: never re-enter
@@ -292,6 +284,39 @@
     document.addEventListener('DOMContentLoaded', addStyle);
   }
 
+  // ---- easy QR login: go straight to TikTok's QR login page when not signed in ----
+  function onLoginPage() { return /\/login/.test(location.pathname); }
+  function loggedOut() {
+    if (document.querySelector('[data-e2e="top-login-button"], [data-e2e="nav-login-button"], button[id*="login" i]')) return true;
+    var bs = document.querySelectorAll('button, a[role="button"]');
+    for (var i = 0; i < bs.length; i++) {
+      if (/^\s*log ?in\s*$/i.test(bs[i].textContent || '')) return true;
+    }
+    return false;
+  }
+  var qrStyle = document.createElement('style');
+  qrStyle.textContent =
+    '[data-e2e="qr-code"], [class*="QRCode" i], [class*="qrcode" i] canvas, [class*="qrcode" i] img, canvas[width] ' +
+    '{ transform: scale(1.7); transform-origin: center top; margin: 80px auto; background: #fff; padding: 8px; }';
+  var qrChecks = 0;
+  var qrTimer = setInterval(function () { try {
+    qrChecks++;
+    if (qrChecks > 40) { clearInterval(qrTimer); return; }
+    if (onLoginPage()) {
+      if (!qrStyle.parentNode) (document.head || document.documentElement).appendChild(qrStyle);
+      var qrOpt = document.querySelector('[data-e2e="channel-item"][href*="qrcode"], a[href*="/login/qrcode"], [data-e2e="login-qr"]');
+      if (qrOpt && !/qrcode/.test(location.pathname)) { qrOpt.click(); }
+      if (!window.__qrToast) { window.__qrToast = true; toast('Scan the QR with the TikTok app on your phone: Profile, then the scan icon'); }
+      return;
+    }
+    var done = false;
+    try { done = !!sessionStorage.getItem('qrRedirected'); } catch (e) { done = !!window.__qrRedirected; }
+    if (loggedOut() && !done) {
+      window.__qrRedirected = true;
+      try { sessionStorage.setItem('qrRedirected', '1'); } catch (e) { /* storage blocked */ }
+      location.href = 'https://www.tiktok.com/login/qrcode';
+    }
+  } catch (eQr) { /* never break the page */ } }, 1500);
 
   // ---- popup killer: no mouse on a TV, so dismiss every modal/banner. Never accepts anything. ----
   var POPUP_SEL = '[role="dialog"], [aria-modal="true"], [data-e2e*="modal" i], [data-e2e*="banner" i], ' +
